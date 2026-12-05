@@ -1,0 +1,33 @@
+name: Verificar APK firmado
+on:
+  push:
+    branches: [android/nativa-compose]
+    paths: ['.github/workflows/android-package-distribution.yml']
+permissions:
+  contents: write
+jobs:
+  verify-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the offline signature and store the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess
+          endpoint = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/git/blobs'
+          def read(sha):
+              response = subprocess.check_output(['gh','api',endpoint+'/'+sha,'--jq','.content'])
+              return base64.b64decode(response)
+          recipe = json.loads(read('4d30ae02c15df39fbe82da6552070bad0cc6ff05'))
+          source = b''.join(base64.b64decode(read(part)) for part in recipe['input']['parts'])
+          assert hashlib.sha256(source).hexdigest() == recipe['input']['sha256']
+          signed = b''.join(base64.b64decode(op) if isinstance(op,str) else source[op[0]:op[0]+op[1]] for op in recipe['ops'])
+          assert hashlib.sha256(signed).hexdigest() == recipe['sha256']
+          apk = pathlib.Path(os.environ['RUNNER_TEMP']) / 'Cuentas-Claras.apk'
+          apk.write_bytes(signed)
+          subprocess.run([os.environ['ANDROID_HOME']+'/build-tools/35.0.0/apksigner','verify','--verbose','--print-certs',str(apk)],check=True)
+          payload = json.dumps({'encoding':'base64','content':base64.b64encode(signed).decode()}).encode()
+          result = subprocess.run(['gh','api','-X','POST',endpoint,'--input','-'],input=payload,capture_output=True,check=True)
+          print('APK_BLOB=' + json.loads(result.stdout)['sha'])
+          PY
