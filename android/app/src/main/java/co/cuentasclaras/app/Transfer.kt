@@ -39,6 +39,7 @@ object QrCodec {
             p[3].toInt() in 1..200 && p[2].toInt() in 1..p[3].toInt() && p[4].length in 1..2000){"QR de Cuentas Claras inválido."} }
         val first=split.first()
         require(split.all {it[1]==first[1] && it[3]==first[3]}){"El código pertenece a otra copia."}
+        require(split.groupBy {it[2]}.values.all { duplicates->duplicates.distinctBy {it[4]}.size==1 }){"Hay dos códigos distintos con el mismo número de parte."}
         val byIndex=split.associate {it[2].toInt() to it[4]}
         if(byIndex.size<first[3].toInt())return null
         val payload=(1..byIndex.size).joinToString("") {byIndex.getValue(it)}
@@ -46,7 +47,7 @@ object QrCodec {
             payload.startsWith("B64:")->String(Base64.decode(payload.drop(4)),Charsets.UTF_8)
             payload.startsWith("LZ1:")->inflate(payload.drop(4))
             else->error("Formato QR desconocido.")
-        }
+        }.also { require(it.isNotBlank()) { "La copia QR está vacía o dañada." } }
     }
     // lz-string Base64 packs little-endian dictionary codes into six-bit symbols, MSB first.
     private fun inflate(text:String):String {
