@@ -21,8 +21,8 @@ val palettes = linkedMapOf(
 )
 fun hex(s: String) = Color(android.graphics.Color.parseColor("#" + s.removePrefix("#")))
 private fun onColor(c: Color) = if (c.luminance() > .179f) Color.Black else Color.White
-val fonts = listOf("Sistema","Serif","Monoespaciada","Condensada","Redondeada","Ligera","Media","Fina","Negra","Manuscrita")
-@Composable fun AppTheme(a: Appearance, content: @Composable () -> Unit) {
+val fonts = listOf("Atkinson Hyperlegible Next","Sistema","Serif","Monoespaciada","Condensada","Redondeada","Ligera","Media","Fina","Negra","Manuscrita")
+@Composable fun AppTheme(a: Appearance, fileName:String?=null, content: @Composable () -> Unit) {
     val palette = palettes[a.theme] ?: listOf(a.background,a.surface,a.accent,a.ink,a.muted)
     val (bg, surface, accent, text, muted) = palette.map(::hex)
     val base = if (bg.luminance() < .3f) darkColorScheme() else lightColorScheme()
@@ -31,12 +31,17 @@ val fonts = listOf("Sistema","Serif","Monoespaciada","Condensada","Redondeada","
         surface=surface,onSurface=ink,surfaceContainer=surface,surfaceContainerLow=surface,surfaceContainerHigh=surface,surfaceContainerHighest=surface,
         surfaceVariant=surface,onSurfaceVariant=if (a.contrast) ink else muted,outline=if (a.contrast) ink else muted.copy(alpha=.7f),
         secondaryContainer=accent,onSecondaryContainer=onColor(accent),primaryContainer=accent,onPrimaryContainer=onColor(accent))
-    val family = when(a.font) {
+    fun systemFont(name:String) = FontFamily(android.graphics.Typeface.create(name,android.graphics.Typeface.NORMAL))
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val family = remember(a.font,fileName) { when {
+        fileName!=null -> runCatching { FontFamily(android.graphics.Typeface.createFromFile(java.io.File(context.filesDir,"fonts/"+fileName))) }.getOrDefault(FontFamily.SansSerif)
+        a.font=="Atkinson Hyperlegible Next" -> FontFamily(androidx.compose.ui.text.font.Font(R.font.atkinson))
+        else -> when(a.font) {
         "Serif" -> FontFamily.Serif; "Monoespaciada" -> FontFamily.Monospace; "Manuscrita" -> FontFamily.Cursive
-        "Condensada" -> FontFamily("sans-serif-condensed"); "Redondeada" -> FontFamily("sans-serif-rounded")
-        "Ligera" -> FontFamily("sans-serif-light"); "Media" -> FontFamily("sans-serif-medium")
-        "Fina" -> FontFamily("sans-serif-thin"); "Negra" -> FontFamily("sans-serif-black"); else -> FontFamily.SansSerif
-    }
+        "Condensada" -> systemFont("sans-serif-condensed"); "Redondeada" -> systemFont("sans-serif-rounded")
+        "Ligera" -> systemFont("sans-serif-light"); "Media" -> systemFont("sans-serif-medium")
+        "Fina" -> systemFont("sans-serif-thin"); "Negra" -> systemFont("sans-serif-black"); else -> FontFamily.SansSerif
+    } } }
     val type = Typography()
     fun TextStyle.font() = copy(fontFamily=family)
     val shape = RoundedCornerShape(a.radius.dp)

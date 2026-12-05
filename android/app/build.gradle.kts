@@ -22,6 +22,11 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 }
 kotlin { jvmToolchain(17) }

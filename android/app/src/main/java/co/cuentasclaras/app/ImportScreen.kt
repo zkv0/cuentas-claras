@@ -33,6 +33,7 @@ fun shareText(context:Context,value:String) {
     var busy by remember {mutableStateOf(false)}
     var error by rememberSaveable {mutableStateOf("")}
     var preview by remember {mutableStateOf<ImportPlan?>(null)}
+    var editingSubject by remember {mutableStateOf<Subject?>(null)}
     val book=repo.book
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null) scope.launch {
@@ -61,9 +62,20 @@ fun shareText(context:Context,value:String) {
         }
         if(repo.canUndo) OutlinedButton({repo.undo();preview=null}){Text("Deshacer importación")}
     }
-    preview?.let { plan->
+    val edit=editingSubject
+    if(edit!=null && preview!=null) {
+        val plan=preview!!
+        SubjectEditor(edit,plan.book,{editingSubject=null}) { revised->
+            preview=plan.copy(book=plan.book.save(plan.book.active.save(revised)))
+            editingSubject=null
+        }
+    } else preview?.let { plan->
         Sheet("Revisar ${kind.lowercase()}",{preview=null}) {
-            plan.lines.forEach { Text(it) }
+            if(kind=="Horario") {
+                val detected=plan.book.active.subjects.filter { s -> book.active.subjects.find { it.id==s.id } != s }
+                if(detected.isEmpty()) Muted("El horario coincide con el que ya tienes guardado.")
+                detected.forEach { s->Entry(s.name,s.blocks.joinToString { "${weekdays[it.day]} ${it.start}–${it.end}" }){editingSubject=s} }
+            } else plan.lines.forEach { Text(it) }
             if(kind=="Notas") Muted("Se reemplazarán las evaluaciones del semestre. Podrás deshacer la importación.")
             OutlinedButton({preview=null}){Text("Editar datos detectados")}
             Action("Confirmar importación"){repo.save(plan.book,true);preview=null;source="";repo.message="Importación guardada."}

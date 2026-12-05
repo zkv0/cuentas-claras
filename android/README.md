@@ -23,4 +23,4 @@ python android/build.py --sdk RUTA_AL_SDK --keystore RUTA_PRIVADA/cuentas-claras
 
 El script compila la variante release, la firma localmente, comprueba que el certificado coincide con el APK anterior y actualiza `descargas/Cuentas-Claras.apk`. Para firmar una compilación de Actions, añade `--unsigned RUTA/app-release-unsigned.apk`. La contraseña se solicita por terminal o se toma de la variable `CC_KEYSTORE_PASSWORD`. El flujo de GitHub compila ambas variantes y ejecuta las pruebas con un emulador.
 
-Las lecturas con IA envían la imagen al proveedor configurado al seleccionarla. El modo de instrucciones y respuesta JSON funciona con una IA externa. Las copias académicas de Android omiten las credenciales. La clave que el usuario elige recordar se cifra con Android Keystore.
+Las lecturas con IA envían la imagen al proveedor configurado al seleccionarla. El modo de instrucciones y respuesta JSON funciona con una IA externa. Los archivos JSON omiten las credenciales. La transferencia por QR permite incluirlas de forma explícita. La clave que el usuario elige recordar se cifra con Android Keystore.

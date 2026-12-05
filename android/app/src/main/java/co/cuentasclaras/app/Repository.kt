@@ -14,7 +14,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Appearance(val theme: String = "Grafito", val font: String = "Sistema", val radius: Int = 16,
+data class Appearance(val theme: String = "Grafito", val font: String = "Atkinson Hyperlegible Next", val radius: Int = 16,
     val contrast: Boolean = false, val accent: String = "#A5D9BF", val background: String = "#111713",
     val surface: String = "#1D2621", val ink: String = "#EBF2EC", val muted: String = "#B0C0B6")
 data class Connection(val url: String = "", val model: String = "", val token: String = "", val remember: Boolean = false)
@@ -27,7 +27,7 @@ class Repository(app: Application) : AndroidViewModel(app) {
         message = "No se pudo leer el archivo académico. Recupera una copia desde Ajustes."
     }.getOrNull() } ?: Book())
         private set
-    var look by mutableStateOf(Appearance(prefs.getString("theme","Grafito")!!,prefs.getString("font","Sistema")!!,
+    var look by mutableStateOf(Appearance(prefs.getString("theme","Grafito")!!,prefs.getString("font","Atkinson Hyperlegible Next")!!,
         prefs.getInt("radius",16),prefs.getBoolean("contrast",false),prefs.getString("accent","#A5D9BF")!!,
         prefs.getString("background","#111713")!!,prefs.getString("surface","#1D2621")!!,
         prefs.getString("ink","#EBF2EC")!!,prefs.getString("muted","#B0C0B6")!!))
@@ -35,6 +35,30 @@ class Repository(app: Application) : AndroidViewModel(app) {
     var connection by mutableStateOf(loadConnection())
         private set
     private var undoBook: Book? by mutableStateOf(null)
+    var savedThemes by mutableStateOf(readMap("themes"))
+        private set
+    var importedFonts by mutableStateOf(readMap("fonts"))
+        private set
+    private fun readMap(key:String): Map<String,String> {
+        val data=JSONObject(prefs.getString(key,"{}") ?: "{}")
+        return data.keys().asSequence().associateWith {data.getString(it)}
+    }
+    fun saveTheme(name:String,a:Appearance) {
+        val colors=obj("background" to a.background,"surface" to a.surface,"accent" to a.accent,"ink" to a.ink,"muted" to a.muted)
+        savedThemes=savedThemes+(name to colors.toString())
+        prefs.edit().putString("themes",JSONObject(savedThemes).toString()).apply()
+        changeLook(a.copy(theme=name))
+    }
+    fun chooseTheme(name:String) {
+        val colors=savedThemes[name]?.let(::JSONObject)
+        changeLook(if(colors==null) look.copy(theme=name) else look.copy(theme=name,background=colors.str("background"),
+            surface=colors.str("surface"),accent=colors.str("accent"),ink=colors.str("ink"),muted=colors.str("muted")))
+    }
+    fun useImportedFont(name:String,file:java.io.File) {
+        importedFonts=importedFonts+(name to file.name)
+        prefs.edit().putString("fonts",JSONObject(importedFonts).toString()).apply()
+        changeLook(look.copy(font=name))
+    }
     val canUndo get() = undoBook != null
     val needsMigration get() = stored == null && !prefs.getBoolean("migrated",false)
     fun migrated() { prefs.edit().putBoolean("migrated",true).apply() }
@@ -79,8 +103,13 @@ class Repository(app: Application) : AndroidViewModel(app) {
     }
     fun reset() {
         check(prefs.edit().clear().putBoolean("migrated",true).commit())
+        if (java.io.File(getApplication<Application>().applicationInfo.dataDir,"app_webview").exists())
+            android.webkit.WebStorage.getInstance().deleteAllData()
         val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (keys.containsAlias("cc-api")) keys.deleteEntry("cc-api")
+        val dir=java.io.File(getApplication<Application>().filesDir,"fonts")
+        dir.listFiles()?.forEach { it.delete() }
+        savedThemes=emptyMap(); importedFonts=emptyMap()
         book = Book(); look = Appearance(); connection = Connection(); undoBook = null
     }
 }

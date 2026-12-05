@@ -73,24 +73,29 @@ import kotlin.math.roundToInt
 @Composable fun AppearanceScreen(repo:Repository) {
     val a=repo.look
     var editing by rememberSaveable {mutableStateOf(false)}
+    var importing by rememberSaveable {mutableStateOf(false)}
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Choice("Tema",a.theme,palettes.keys.toList()+"Personalizado"){repo.changeLook(a.copy(theme=it))}
-        Choice("Tipografía",a.font,fonts){repo.changeLook(a.copy(font=it))}
+        Choice("Tema",a.theme,palettes.keys.toList()+repo.savedThemes.keys){repo.chooseTheme(it)}
+        Choice("Tipografía",a.font,fonts+repo.importedFonts.keys){repo.changeLook(a.copy(font=it))}
+        TextButton({importing=true}){Text("Añadir tipografía")}
         Text("Redondeo · ${a.radius} dp")
         Slider(value=a.radius.toFloat(),onValueChange={repo.changeLook(a.copy(radius=it.roundToInt()))},valueRange=0f..32f,steps=31)
         Row(verticalAlignment=Alignment.CenterVertically){Text("Alto contraste",Modifier.weight(1f));Switch(a.contrast,{repo.changeLook(a.copy(contrast=it))})}
-        OutlinedButton({editing=true}){Text("Editar tema personalizado")}
+        OutlinedButton({editing=true}){Text("Personalizar tema")}
         Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text("Vista previa",style=MaterialTheme.typography.titleLarge);Muted("Materia · 3 créditos");Text("Acumulado 4,20",color=MaterialTheme.colorScheme.primary)}}
     }
     if(editing){
+        var name by rememberSaveable {mutableStateOf(if(a.theme in repo.savedThemes) a.theme else "Mi tema")}
         var bg by rememberSaveable {mutableStateOf(a.background)};var sf by rememberSaveable {mutableStateOf(a.surface)}
         var ac by rememberSaveable {mutableStateOf(a.accent)};var ink by rememberSaveable {mutableStateOf(a.ink)};var muted by rememberSaveable {mutableStateOf(a.muted)}
         Sheet("Tema personalizado",{editing=false}){
+            Field("Nombre del tema",name,{name=it})
             Field("Fondo",bg,{bg=it});Field("Superficies",sf,{sf=it});Field("Acento",ac,{ac=it});Field("Texto",ink,{ink=it});Field("Subtextos",muted,{muted=it})
             Muted("Usa colores en formato #RRGGBB.")
-            Action("Aplicar tema",listOf(bg,sf,ac,ink,muted).all {it.matches(Regex("#[a-fA-F0-9]{6}"))}){
-                repo.changeLook(a.copy(theme="Personalizado",background=bg,surface=sf,accent=ac,ink=ink,muted=muted));editing=false
+            Action("Guardar y aplicar",name.isNotBlank() && name.trim() !in palettes.keys && listOf(bg,sf,ac,ink,muted).all {it.matches(Regex("#[a-fA-F0-9]{6}"))}){
+                repo.saveTheme(name.trim(),a.copy(background=bg,surface=sf,accent=ac,ink=ink,muted=muted));editing=false
             }
         }
     }
+    if(importing) FontSheet(repo){importing=false}
 }

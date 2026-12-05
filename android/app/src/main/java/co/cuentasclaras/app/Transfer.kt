@@ -97,9 +97,16 @@ private fun readQr(context:Context,uri:Uri):String {
     var index by rememberSaveable {mutableIntStateOf(0)}
     var candidate by remember {mutableStateOf<Book?>(null)}
     var complete by remember {mutableStateOf(false)}
+    var includeConnection by remember {mutableStateOf(false)}
+    var incomingConnection by remember {mutableStateOf<Connection?>(null)}
+    var acceptConnection by remember {mutableStateOf(false)}
     fun review(text:String) {
         runCatching {Backup.decode(text,repo.book)}.onSuccess {
             complete=runCatching {org.json.JSONObject(text).has("semesters")}.getOrDefault(false)
+            incomingConnection=runCatching {org.json.JSONObject(text).getJSONObject("ai")}.getOrNull()?.let {ai->
+                Connection(ai.str("baseUrl"),ai.str("model"),ai.str("apiKey"),true).takeIf {c->c.url.startsWith("https://") && c.model.isNotBlank()}
+            }
+            acceptConnection=false
             candidate=it;error=""
         }.onFailure {error=it.localizedMessage ?: "Copia inválida."}
     }
@@ -131,7 +138,7 @@ private fun readQr(context:Context,uri:Uri):String {
                 Entry("Restaurar archivo JSON"){read.launch(arrayOf("application/json","text/*","application/octet-stream"))}
                 Entry("Copiar o compartir texto"){mode="export"}
                 Entry("Pegar copia de texto"){mode="paste"}
-                Entry("Mostrar códigos QR"){runCatching {QrCodec.parts(Backup.encode(repo.book))}.onSuccess {parts=ArrayList(it);index=0;mode="qr"}.onFailure {error=it.message.orEmpty()}}
+                Entry("Mostrar códigos QR"){includeConnection=false;mode="qr-options"}
                 Entry("Leer códigos QR"){parts=arrayListOf();mode="scan"}
             }
             "export" -> {
@@ -139,6 +146,19 @@ private fun readQr(context:Context,uri:Uri):String {
                 OutlinedButton({shareText(context,Backup.encode(repo.book))}){Text("Compartir texto")}
             }
             "paste"->{Field("Copia JSON",input,{input=it},multi=true);Action("Revisar copia",input.isNotBlank()){review(input)}}
+            "qr-options" -> {
+                if(repo.connection.url.isNotBlank()){
+                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                        Checkbox(includeConnection,{includeConnection=it});Text("Incluir conexión y clave de IA")
+                    }
+                    if(includeConnection) Muted("Quien escanee estos códigos podrá leer la clave.")
+                }
+                Action("Generar códigos"){
+                    val payload=org.json.JSONObject(Backup.encode(repo.book))
+                    if(includeConnection) repo.connection.let {c->payload.put("ai",obj("provider" to "custom","baseUrl" to c.url,"model" to c.model,"apiKey" to c.token,"remember" to true))}
+                    runCatching {QrCodec.parts(payload.toString())}.onSuccess {parts=ArrayList(it);index=0;mode="qr"}.onFailure {error=it.message.orEmpty()}
+                }
+            }
             "qr" -> if(index in parts.indices){
                 val bitmap=remember(parts[index]){qrImage(parts[index])}
                 Image(bitmap.asImageBitmap(),"Código de respaldo ${index+1}",Modifier.fillMaxWidth().height(280.dp))
@@ -154,9 +174,15 @@ private fun readQr(context:Context,uri:Uri):String {
         ErrorLine(error);if(mode.isNotBlank())TextButton({mode="";parts=arrayListOf();error=""}){Text("Volver a copias")}
     }
     candidate?.let {next->
-        Confirm("Restaurar copia",if(complete) "Se reemplazarán tus datos por ${next.periods.size} semestres y ${next.periods.sumOf {it.subjects.size}} materias."
-            else "Se agregarán ${next.active.subjects.size-repo.book.active.subjects.size} materias al semestre actual.",{candidate=null},"Restaurar") {
-            repo.save(next,true);candidate=null;repo.message="Copia restaurada.";close()
-        }
+        AlertDialog(onDismissRequest={candidate=null},title={Text("Restaurar copia")},text={Column{
+            Text(if(complete) "Se reemplazarán tus datos por ${next.periods.size} semestres y ${next.periods.sumOf {it.subjects.size}} materias."
+                else "Se agregarán ${next.active.subjects.size-repo.book.active.subjects.size} materias al semestre actual.")
+            incomingConnection?.let {c->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                Checkbox(acceptConnection,{acceptConnection=it});Text("Restaurar también la conexión a ${c.url} y su clave")
+            }}
+        }},dismissButton={TextButton({candidate=null}){Text("Volver")}},confirmButton={TextButton({
+            runCatching {if(acceptConnection) incomingConnection?.let(repo::connect);repo.save(next,true)}
+                .onSuccess {candidate=null;repo.message="Copia restaurada.";close()}.onFailure {candidate=null;error="No se pudo restaurar la copia."}
+        }){Text("Restaurar")}})
     }
 }
