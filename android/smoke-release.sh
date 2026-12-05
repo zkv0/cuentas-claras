@@ -2,7 +2,9 @@
 set -euo pipefail
 tools="$ANDROID_HOME/build-tools/35.0.0"
 work="$(mktemp -d)"
-"$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+keytool -genkeypair -noprompt -keystore "$work/smoke.p12" -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Prueba de arranque"
+"$tools/apksigner" sign --ks "$work/smoke.p12" --ks-key-alias androiddebugkey \
   --ks-pass pass:android --key-pass pass:android --out "$work/release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
 adb install -r "$work/release.apk"
 adb shell am start -W -n co.cuentasclaras.app/.MainActivity
