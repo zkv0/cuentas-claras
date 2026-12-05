@@ -41,3 +41,30 @@ jobs:
           api-level: 30
           arch: x86_64
           script: cd android && bash gradlew connectedDebugAndroidTest && bash smoke-release.sh
+
+  signing-input:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cuentas-claras-android
+          path: package
+      - name: Prepare verified build for offline signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess
+          apk = next(pathlib.Path('package').rglob('app-release-unsigned.apk')).read_bytes()
+          parts = []
+          for offset in range(0, len(apk), 192000):
+              chunk = apk[offset:offset+192000]
+              request = json.dumps({'encoding':'utf-8','content':base64.b64encode(chunk).decode()}).encode()
+              endpoint = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/git/blobs'
+              result = subprocess.run(['gh','api','-X','POST',endpoint,'--input','-'], input=request, capture_output=True, check=True)
+              parts.append(json.loads(result.stdout)['sha'])
+          print('SIGNING_INPUT=' + json.dumps({'sha256':hashlib.sha256(apk).hexdigest(),'bytes':len(apk),'parts':parts}))
+          PY

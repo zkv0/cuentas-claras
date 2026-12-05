@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -25,7 +27,8 @@ private fun Period.schedule() = subjects.filterNot { it.archived || it.cancelled
     var cell by rememberSaveable { mutableIntStateOf(-1) }
     var target by rememberSaveable { mutableIntStateOf(1) }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Heading("Horario semanal")
+        SectionPanel {
+        Heading("Horario semanal",Icons.Outlined.CalendarMonth)
         if(slots.isEmpty()) Muted("Añade un bloque de clase desde una materia.") else {
             Row(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1.3f))
@@ -44,6 +47,7 @@ private fun Period.schedule() = subjects.filterNot { it.archived || it.cancelled
                     }
                 }
             }
+        }
         }
         Choice("Agenda",weekdays[day],weekOrder.map {weekdays[it]}) {day=weekdays.indexOf(it)}
         val today=classes.filter { it.second.day==day }.sortedBy { it.second.start }
@@ -113,16 +117,16 @@ fun scheduleImage(p: Period, background: Int, surface: Int, ink: Int, accent: In
 @Composable fun AttendanceScreen(book: Book, edit:(String)->Unit) {
     val p=book.active
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Heading("Faltas de asistencia")
+        Heading("Faltas de asistencia",Icons.Outlined.EventBusy)
         p.subjects.filter { !it.archived && it.blocks.isNotEmpty() }.forEach { s ->
             val count=p.absences.count { s.id in it.value };val limit=p.allowed(s,book.absencePct)
             Text(s.name,style=MaterialTheme.typography.titleMedium)
             Muted("$count faltas" + (limit?.let { " · $it permitidas" } ?: ""))
         }
-        Action("Registrar por fecha"){edit(LocalDate.now().toString())}
+        Action("Registrar por fecha",icon=Icons.Outlined.EventBusy){edit(LocalDate.now().toString())}
         if(p.absences.isEmpty()) Muted("Sin faltas registradas.")
         p.absences.toSortedMap(reverseOrder()).forEach { (date,ids) ->
-            Entry(date,p.subjects.filter { it.id in ids }.joinToString { it.name }){edit(date)}
+            Entry(date,p.subjects.filter { it.id in ids }.joinToString { it.name },icon=Icons.Outlined.EventBusy){edit(date)}
         }
     }
 }

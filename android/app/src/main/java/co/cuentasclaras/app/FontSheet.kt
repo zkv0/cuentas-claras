@@ -4,6 +4,8 @@ import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +49,7 @@ import java.security.MessageDigest
     Sheet("Añadir tipografía",close){
         Field("Nombre de la tipografía",name,{name=it})
         val valid=name.isNotBlank() && name.trim() !in fonts && !busy
-        Action("Elegir archivo TTF u OTF",valid){pick.launch(arrayOf("*/*"))}
+        Action("Elegir archivo TTF u OTF",valid,icon=Icons.Outlined.FontDownload){pick.launch(arrayOf("*/*"))}
         Field("Enlace HTTPS a un archivo de fuente",url,{url=it})
         Action(if(busy)"Importando…" else "Descargar tipografía",valid && url.startsWith("https://")){
             install {

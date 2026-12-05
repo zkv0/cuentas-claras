@@ -27,8 +27,10 @@ val fonts = listOf("Atkinson Hyperlegible Next","Sistema","Serif","Monoespaciada
     val (bg, surface, accent, text, muted) = palette.map(::hex)
     val base = if (bg.luminance() < .3f) darkColorScheme() else lightColorScheme()
     val ink = if (a.contrast) onColor(surface) else text
+    val panel = androidx.compose.ui.graphics.lerp(surface,ink,if(a.contrast) .16f else .055f)
+    val tile = androidx.compose.ui.graphics.lerp(surface,accent,if(a.contrast) .36f else .20f)
     val scheme = base.copy(primary=accent,onPrimary=onColor(accent),secondary=accent,background=bg,onBackground=if (a.contrast) onColor(bg) else text,
-        surface=surface,onSurface=ink,surfaceContainer=surface,surfaceContainerLow=surface,surfaceContainerHigh=surface,surfaceContainerHighest=surface,
+        surface=surface,onSurface=ink,surfaceContainer=panel,surfaceContainerLow=surface,surfaceContainerHigh=panel,surfaceContainerHighest=tile,
         surfaceVariant=surface,onSurfaceVariant=if (a.contrast) ink else muted,outline=if (a.contrast) ink else muted.copy(alpha=.7f),
         secondaryContainer=accent,onSecondaryContainer=onColor(accent),primaryContainer=accent,onPrimaryContainer=onColor(accent))
     fun systemFont(name:String) = FontFamily(android.graphics.Typeface.create(name,android.graphics.Typeface.NORMAL))

@@ -2,6 +2,8 @@ package co.cuentasclaras.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -18,7 +20,7 @@ import androidx.compose.ui.unit.dp
     val credits=subjects.filter { outcome(it)=="Aprobadas" }.sumOf { it.credits ?: 0.0 }
     val maxAbs=book.periods.maxOf {p->p.absences.values.sumOf {it.size}}.coerceAtLeast(1)
     Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Heading("Progreso académico")
+        Heading("Progreso académico",Icons.Outlined.BarChart)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Metric("Promedio de carrera",book.careerAverage().averageText(),Modifier.weight(1f))
             Metric("Materias cursadas",subjects.count { !it.cancelled }.toString(),Modifier.weight(1f))
@@ -27,7 +29,7 @@ import androidx.compose.ui.unit.dp
             Metric("Créditos aprobados",credits.display(),Modifier.weight(1f))
             Metric("Créditos restantes",book.totalCredits?.let { (it-credits).coerceAtLeast(0.0).display() } ?: "Sin meta",Modifier.weight(1f))
         }
-        Heading("Semestres · ${book.periods.size}")
+        Heading("Semestres · ${book.periods.size}",Icons.Outlined.School)
         book.periods.forEach {p->
             val avg=p.average(book);val absenceCount=p.absences.values.sumOf {it.size}
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

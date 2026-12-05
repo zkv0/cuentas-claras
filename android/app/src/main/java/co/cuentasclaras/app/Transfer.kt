@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -168,15 +170,15 @@ private fun readQr(context:Context,uri:Uri):String {
     Sheet("Copias de seguridad",close) {
         when(mode) {
             "" -> {
-                Entry("Guardar archivo JSON"){write.launch("Cuentas-Claras.json")}
-                Entry("Restaurar archivo JSON"){read.launch(arrayOf("application/json","text/*","application/octet-stream"))}
-                Entry("Copiar o compartir texto"){mode="export"}
-                Entry("Pegar copia de texto"){mode="paste"}
-                Entry("Mostrar códigos QR"){includeConnection=false;mode="qr-options"}
-                Entry("Leer códigos QR"){parts=arrayListOf();mode="scan"}
+                Entry("Guardar archivo JSON",icon=Icons.Outlined.FileDownload){write.launch("Cuentas-Claras.json")}
+                Entry("Restaurar archivo JSON",icon=Icons.Outlined.Restore){read.launch(arrayOf("application/json","text/*","application/octet-stream"))}
+                Entry("Copiar o compartir texto",icon=Icons.Outlined.Share){mode="export"}
+                Entry("Pegar copia de texto",icon=Icons.Outlined.ContentPaste){mode="paste"}
+                Entry("Mostrar códigos QR",icon=Icons.Outlined.QrCode2){includeConnection=false;mode="qr-options"}
+                Entry("Leer códigos QR",icon=Icons.Outlined.QrCodeScanner){parts=arrayListOf();mode="scan"}
             }
             "export" -> {
-                Action("Copiar JSON"){copyText(context,"Cuentas Claras",Backup.encode(repo.book));repo.message="Copia en el portapapeles."}
+                Action("Copiar JSON",icon=Icons.Outlined.ContentCopy){copyText(context,"Cuentas Claras",Backup.encode(repo.book));repo.message="Copia en el portapapeles."}
                 OutlinedButton({shareText(context,Backup.encode(repo.book))}){Text("Compartir texto")}
             }
             "paste"->{Field("Copia JSON",input,{input=it},multi=true);Action("Revisar copia",input.isNotBlank()){review(input)}}
@@ -187,7 +189,7 @@ private fun readQr(context:Context,uri:Uri):String {
                     }
                     if(includeConnection) Muted("Quien escanee estos códigos podrá leer la clave.")
                 }
-                Action("Generar códigos"){
+                Action("Generar códigos",icon=Icons.Outlined.QrCode2){
                     val payload=org.json.JSONObject(Backup.encode(repo.book))
                     if(includeConnection) repo.connection.let {c->payload.put("ai",obj("provider" to "custom","baseUrl" to c.url,"model" to c.model,"apiKey" to c.token,"remember" to true))}
                     runCatching {QrCodec.parts(payload.toString())}.onSuccess {parts=ArrayList(it);index=0;mode="qr"}.onFailure {error=it.message.orEmpty()}
@@ -200,7 +202,7 @@ private fun readQr(context:Context,uri:Uri):String {
                 Row { TextButton({index--},enabled=index>0){Text("Anterior")};TextButton({index++},enabled=index<parts.lastIndex){Text("Siguiente")} }
             }
             "scan"->{
-                Action("Escanear con la cámara"){camera.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Escanea el QR de Cuentas Claras").setBeepEnabled(false).setOrientationLocked(false))}
+                Action("Escanear con la cámara",icon=Icons.Outlined.PhotoCamera){camera.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Escanea el QR de Cuentas Claras").setBeepEnabled(false).setOrientationLocked(false))}
                 OutlinedButton({image.launch(arrayOf("image/*"))}){Text("Elegir imagen del QR")}
                 if(parts.isNotEmpty()) {Text("${parts.size} de ${parts.first().split('|')[3]} códigos leídos");TextButton({parts=arrayListOf();error=""}){Text("Empezar de nuevo")}}
             }

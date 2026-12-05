@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -49,15 +51,15 @@ fun shareText(context:Context,value:String) {
         OutlinedButton({config=true},enabled=!busy){Text(if(repo.connection.url.isBlank()) "Conectar API" else "Editar conexión de IA")}
         if(repo.connection.url.isNotBlank()) {
             Muted("Al seleccionar la imagen se enviará a ${repo.connection.url} con el modelo ${repo.connection.model}.")
-            Action(if(busy) "Leyendo imagen…" else "Elegir imagen",!busy){pick.launch(arrayOf("image/*"))}
+            Action(if(busy) "Leyendo imagen…" else "Elegir imagen",!busy,icon=Icons.Outlined.Image){pick.launch(arrayOf("image/*"))}
         }
-        Heading("Usar otra IA")
+        Heading("Usar otra IA",Icons.Outlined.AutoAwesome)
         Muted("Comparte las instrucciones con tu IA, adjunta la captura y pega aquí la respuesta. Puedes corregir los datos antes de confirmar.")
         Row { TextButton({copyText(context,"Instrucciones",promptFor(kind,book))}){Text("Copiar instrucciones")}
             TextButton({shareText(context,promptFor(kind,book))}){Text("Compartir")} }
         Field("Respuesta JSON",source,{source=it;preview=null},multi=true)
         ErrorLine(error)
-        Action("Revisar datos",!busy && source.isNotBlank()){
+        Action("Revisar datos",!busy && source.isNotBlank(),icon=Icons.Outlined.FactCheck){
             runCatching {planImport(source,kind,book)}.onSuccess {preview=it;error=""}.onFailure{error=it.localizedMessage ?: "Respuesta inválida."}
         }
         if(repo.canUndo) OutlinedButton({repo.undo();preview=null}){Text("Deshacer importación")}

@@ -2,6 +2,8 @@ package co.cuentasclaras.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -34,7 +36,7 @@ import androidx.compose.ui.unit.dp
     } else Sheet("Semestres",close) {
         book.periods.forEachIndexed { i,p ->
             Column {
-                Entry(p.name,if(p.id==book.selected) "Semestre activo" else "${p.subjects.size} materias") { repo.save(book.copy(selected=p.id));close() }
+                Entry(p.name,if(p.id==book.selected) "Semestre activo" else "${p.subjects.size} materias",icon=Icons.Outlined.School) { repo.save(book.copy(selected=p.id));close() }
                 Row {
                     TextButton({editing=p.id}) { Text("Editar") }
                     TextButton({repo.save(book.copy(periods=book.periods.move(i,-1)))},enabled=i>0){Text("Subir")}
@@ -42,7 +44,7 @@ import androidx.compose.ui.unit.dp
                 }
             }
         }
-        Action("Crear semestre"){editing=""}
+        Action("Crear semestre",icon=Icons.Outlined.Add){editing=""}
     }
     book.periods.find { it.id==deleting }?.let { p ->
         Confirm("Eliminar ${p.name}","Se eliminarán sus materias, notas, horario y faltas.",{deleting=""}) {
@@ -69,7 +71,7 @@ import androidx.compose.ui.unit.dp
     }
     Sheet(if(original==null) "Añadir materia" else "Editar materia",close) {
         Field("Nombre de la materia",name,{name=it}); Field("Créditos",credits,{credits=it},numeric=true)
-        Heading("Horario")
+        Heading("Horario",Icons.Outlined.Schedule)
         blocks.forEachIndexed { index,b ->
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TextButton({edit=index},Modifier.weight(1f)) {Text("${weekdays[b.day]} · ${b.start.ifEmpty { "Sin hora" }} ${b.end}") }
@@ -115,7 +117,7 @@ import androidx.compose.ui.unit.dp
     }
     Sheet(s.name,close) {
         val r=s.result(book.min)
-        Heading("Acumulado · ${r.earned.display()}")
+        Heading("Acumulado · ${r.earned.display()}",Icons.Outlined.Calculate)
         Text(r.status(book)); Muted("${r.graded.display()} % calificado · ${r.assigned.display()} % asignado")
         if(s.blocks.isNotEmpty()) {
             val n=p.absences.count { s.id in it.value }
@@ -124,9 +126,9 @@ import androidx.compose.ui.unit.dp
         }
         s.rows.forEachIndexed { i,g ->
             Entry(g.label.ifBlank { "Evaluación ${i+1}" },
-                "${g.p?.display() ?: "—"} %  ·  ${g.g?.display() ?: "Pendiente"}" + (g.pred?.let { "  ·  Predicción ${it.display()}" } ?: "")) { gradeIndex=i }
+                "${g.p?.display() ?: "—"} %  ·  ${g.g?.display() ?: "Pendiente"}" + (g.pred?.let { "  ·  Predicción ${it.display()}" } ?: ""),icon=Icons.Outlined.Assignment) { gradeIndex=i }
         }
-        Action("Agregar nota"){gradeIndex=s.rows.size}
+        Action("Agregar nota",icon=Icons.Outlined.NoteAdd){gradeIndex=s.rows.size}
         OutlinedButton(edit) { Text("Editar materia y horario") }
         Row {
             val index=p.subjects.indexOf(s)

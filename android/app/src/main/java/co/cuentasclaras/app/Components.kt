@@ -7,6 +7,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -36,19 +41,45 @@ import java.util.Locale
         visualTransformation=if(secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions=KeyboardOptions(keyboardType=when { secret -> KeyboardType.Password; numeric -> KeyboardType.Decimal; else -> KeyboardType.Text }))
 }
-@Composable fun Action(label: String, enabled: Boolean = true, click: ()->Unit) {
-    Button(onClick=click,modifier=Modifier.fillMaxWidth(),enabled=enabled) { Text(label) }
+@Composable fun IconTile(icon:ImageVector, danger:Boolean=false) {
+    val colors=MaterialTheme.colorScheme
+    val fill=if(danger) colors.errorContainer else colors.surfaceContainerHighest
+    val preferred=if(danger) colors.onErrorContainer else colors.primary
+    val light= maxOf(preferred.luminance(),fill.luminance())
+    val dark= minOf(preferred.luminance(),fill.luminance())
+    val tint=if((light+.05f)/(dark+.05f)>=3f) preferred else if(fill.luminance()>.179f) Color.Black else Color.White
+    Surface(shape=MaterialTheme.shapes.small,color=fill) {
+        Box(Modifier.size(36.dp),contentAlignment=Alignment.Center){ Icon(icon,null,Modifier.size(21.dp),tint=tint) }
+    }
 }
-@Composable fun Entry(title: String, detail: String = "", click: ()->Unit) {
+@Composable fun SectionPanel(content:@Composable ColumnScope.()->Unit) {
+    Surface(modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    }
+}
+@Composable fun Action(label: String, enabled: Boolean = true, icon:ImageVector=Icons.Outlined.Save, click: ()->Unit) {
+    Button(onClick=click,modifier=Modifier.fillMaxWidth(),enabled=enabled,shape=MaterialTheme.shapes.medium) {
+        Icon(icon,null,Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label)
+    }
+}
+@Composable fun Entry(title: String, detail: String = "", icon:ImageVector=Icons.Outlined.MenuBook, danger:Boolean=false, click: ()->Unit) {
     Surface(onClick=click,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        IconTile(icon,danger)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Text(title,style=MaterialTheme.typography.titleMedium)
             if(detail.isNotBlank()) Muted(detail)
+        }
         }
     }
 }
 @Composable fun Muted(text: String) { Text(text,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium) }
-@Composable fun Heading(text: String) { Text(text,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold) }
+@Composable fun Heading(text: String,icon:ImageVector?=null) {
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        if(icon!=null) IconTile(icon)
+        Text(text,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+    }
+}
 @Composable fun ErrorLine(error: String) { if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error) }
 @Composable fun Confirm(title: String, detail: String, close: ()->Unit, label: String = "Eliminar", okay: ()->Unit) {
     AlertDialog(onDismissRequest=close,title={Text(title)},text={Text(detail)},dismissButton={TextButton(close){ Text("Volver") }},

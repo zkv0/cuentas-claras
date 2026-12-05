@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -31,12 +33,16 @@ import kotlin.math.roundToInt
         }}.onSuccess {dialog="";repo.message="Imagen de horario guardada."}.onFailure {repo.message=it.message ?: "No se pudo guardar la imagen."}
     }}
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Entry("Parámetros académicos","Mínima ${book.min.display()} · Escala hasta ${book.max.display()}"){dialog="academic"}
-        Entry("Apariencia",repo.look.theme,appearance)
-        Entry("Importar con IA","Horario, notas y malla curricular",ai)
-        Entry("Copias de seguridad","Archivo JSON, texto y QR"){dialog="backup"}
-        Entry("Descargar imagen del horario","Elegir semestre"){exportId=book.selected;dialog="export"}
-        Entry("Eliminar todos los datos"){dialog="reset"}
+        SectionPanel {
+        Entry("Parámetros académicos","Mínima ${book.min.display()} · Escala hasta ${book.max.display()}",icon=Icons.Outlined.Tune){dialog="academic"}
+        Entry("Apariencia",repo.look.theme,icon=Icons.Outlined.Palette,click=appearance)
+        }
+        SectionPanel {
+        Entry("Importar con IA","Horario, notas y malla curricular",icon=Icons.Outlined.AutoAwesome,click=ai)
+        Entry("Copias de seguridad","Archivo JSON, texto y QR",icon=Icons.Outlined.Backup){dialog="backup"}
+        Entry("Descargar imagen del horario","Elegir semestre",icon=Icons.Outlined.Image){exportId=book.selected;dialog="export"}
+        }
+        Entry("Eliminar todos los datos",icon=Icons.Outlined.DeleteOutline,danger=true){dialog="reset"}
         Muted("Cuentas Claras para Android · Versión ${BuildConfig.VERSION_NAME}")
     }
     when(dialog) {
@@ -61,9 +67,9 @@ import kotlin.math.roundToInt
         }
         "backup"->TransferSheet(repo){dialog=""}
         "export"->Sheet("Exportar horario",{dialog=""}) {
-            book.periods.forEach {p->Entry(p.name,if(p.id==exportId) "Seleccionado" else ""){exportId=p.id}}
+            book.periods.forEach {p->Entry(p.name,if(p.id==exportId) "Seleccionado" else "",icon=Icons.Outlined.School){exportId=p.id}}
             val selected=book.periods.firstOrNull {it.id==exportId}
-            Action("Guardar imagen PNG",selected?.subjects?.any { !it.archived && it.blocks.isNotEmpty() }==true){ image.launch("Horario-${selected?.name}.png") }
+            Action("Guardar imagen PNG",selected?.subjects?.any { !it.archived && it.blocks.isNotEmpty() }==true,icon=Icons.Outlined.Image){ image.launch("Horario-${selected?.name}.png") }
         }
         "reset"->Confirm("Eliminar todos los datos","Se borrarán semestres, materias, evaluaciones, horarios, faltas, ajustes y la conexión de IA de este dispositivo.",{dialog=""}){
             repo.reset();dialog="";repo.message="Datos eliminados."
