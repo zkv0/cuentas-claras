@@ -22,12 +22,12 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 object QrCodec {
     private const val alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     fun parts(json:String):List<String> {
-        val chunks=("B64:"+Base64.getEncoder().encodeToString(json.toByteArray())).chunked(600)
+        val chunks=("B64:"+Base64.encode(json.toByteArray())).chunked(600)
         require(chunks.size<=99){"La copia supera 99 códigos. Expórtala como JSON."}
         val group=id().take(8).uppercase()
         return chunks.mapIndexed {i,s->"CCQR1|$group|${i+1}|${chunks.size}|$s"}
@@ -43,7 +43,7 @@ object QrCodec {
         if(byIndex.size<first[3].toInt())return null
         val payload=(1..byIndex.size).joinToString("") {byIndex.getValue(it)}
         return when {
-            payload.startsWith("B64:")->String(Base64.getDecoder().decode(payload.drop(4)),Charsets.UTF_8)
+            payload.startsWith("B64:")->String(Base64.decode(payload.drop(4)),Charsets.UTF_8)
             payload.startsWith("LZ1:")->inflate(payload.drop(4))
             else->error("Formato QR desconocido.")
         }

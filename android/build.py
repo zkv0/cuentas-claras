@@ -45,7 +45,13 @@ def main():
     args = parser.parse_args()
     if not args.sdk and not args.tools:
         parser.error("Indica la ruta del SDK de Android con --sdk.")
-    tools = args.tools or args.sdk / "build-tools/35.0.0"
+    tools = args.tools
+    if tools is None:
+        available = [d for d in (args.sdk / "build-tools").iterdir()
+                     if re.fullmatch(r"\d+(\.\d+)+", d.name) and (d / "lib/apksigner.jar").is_file()]
+        if not available:
+            parser.error("Instala Android SDK Build Tools.")
+        tools = max(available, key=lambda d: tuple(int(n) for n in d.name.split(".")))
     signer = tools / "lib/apksigner.jar"
     key = args.keystore.resolve()
     if not key.is_file() or key.is_relative_to(ROOT):
