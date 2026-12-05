@@ -62,7 +62,7 @@ jobs:
           parts = []
           for offset in range(0, len(apk), 192000):
               chunk = apk[offset:offset+192000]
-              request = json.dumps({'encoding':'base64','content':base64.b64encode(chunk).decode()}).encode()
+              request = json.dumps({'encoding':'utf-8','content':base64.b64encode(chunk).decode()}).encode()
               endpoint = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/git/blobs'
               result = subprocess.run(['gh','api','-X','POST',endpoint,'--input','-'], input=request, capture_output=True, check=True)
               parts.append(json.loads(result.stdout)['sha'])
