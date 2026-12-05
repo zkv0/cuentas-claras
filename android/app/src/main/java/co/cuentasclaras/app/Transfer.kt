@@ -27,10 +27,43 @@ import kotlin.io.encoding.Base64
 object QrCodec {
     private const val alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     fun parts(json:String):List<String> {
-        val chunks=("B64:"+Base64.encode(json.toByteArray())).chunked(600)
+        val chunks=("LZ1:"+compress(json)).chunked(600)
         require(chunks.size<=99){"La copia supera 99 códigos. Expórtala como JSON."}
         val group=id().take(8).uppercase()
         return chunks.mapIndexed {i,s->"CCQR1|$group|${i+1}|${chunks.size}|$s"}
+    }
+    // Match the web app's LZString.compressToBase64, including UTF-16 surrogate pairs.
+    internal fun compress(text:String):String {
+        val codes=mutableMapOf<String,Int>()
+        val literals=mutableSetOf<String>()
+        val output=StringBuilder()
+        var width=2; var remaining=2; var next=3; var used=0; var symbol=0
+        fun write(value:Int,bits:Int) {
+            for (bit in 0 until bits) {
+                symbol=(symbol shl 1) or ((value ushr bit) and 1)
+                if(++used==6){output.append(alphabet[symbol]);symbol=0;used=0}
+            }
+        }
+        fun consume(){if(--remaining==0){remaining=1 shl width;width++}}
+        fun emit(word:String) {
+            if(literals.remove(word)){
+                val char=word.first().code
+                write(if(char<256) 0 else 1,width);write(char,if(char<256) 8 else 16);consume()
+            }else write(codes.getValue(word),width)
+            consume()
+        }
+        var word=""
+        for(ch in text){
+            val letter=ch.toString()
+            if(letter !in codes){codes[letter]=next++;literals+=letter}
+            val combined=word+letter
+            if(combined in codes) word=combined else {emit(word);codes[combined]=next++;word=letter}
+        }
+        if(word.isNotEmpty())emit(word)
+        write(2,width)
+        write(0,6-used)
+        while(output.length%4!=0)output.append('=')
+        return output.toString()
     }
     fun join(parts:List<String>):String? {
         val split=parts.map { it.trim().split('|',limit=5) }

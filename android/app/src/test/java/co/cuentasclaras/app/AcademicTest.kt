@@ -57,6 +57,7 @@ class AcademicTest {
         val codes=QrCodec.parts(book)
         assertEquals(book,QrCodec.join(codes.reversed()+codes.first()))
         val compressed="N4IgtghgLgpgTgSwiAXCAYgW4M4IMYQAEgfBuBXuyADQgB2A9lMigCwB0ArAL5A="
+        assertEquals(compressed,QrCodec.compress("""{"materia":"Física 🧪","nota":4.5}"""))
         assertEquals("""{"materia":"Física 🧪","nota":4.5}""",QrCodec.join(listOf("CCQR1|WEB9|1|1|LZ1:"+compressed)))
         assertThrows(Exception::class.java){QrCodec.join(listOf("CCQR1|WEB9|1|1|LZ1:broken"))}
     }
