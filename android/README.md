@@ -1,13 +1,26 @@
 # Cuentas Claras para Android
 
-La APK incluye la web y guarda los datos en el almacenamiento de la aplicación. Para trasladar las notas del navegador, exporta una copia JSON desde los ajustes e impórtala en la aplicación.
+Proyecto Android en Kotlin con Jetpack Compose y Material 3. Abre esta carpeta como proyecto en Android Studio. La app guarda el registro académico en el dispositivo. La pantalla de ajustes permite intercambiar copias JSON, texto o códigos QR con la web.
 
-## Compilar una actualización
+## Compilación
 
-Usa Node.js, Python 3.9 o posterior, un JDK y el SDK de Android con la plataforma 35 y Build Tools 35.0.0. Incrementa `android:versionCode` y actualiza `android:versionName` en `AndroidManifest.xml`. Firma las actualizaciones con el mismo almacén de claves que la primera versión.
+Usa JDK 17 y la plataforma 35 del SDK. Desde esta carpeta:
 
 ```powershell
-python android/build.py --sdk "RUTA_AL_SDK" --keystore "RUTA_PRIVADA/cuentas-claras.p12"
+.\gradlew.bat testDebugUnitTest assembleDebug
+.\gradlew.bat connectedDebugAndroidTest
 ```
 
-El script solicita la contraseña, verifica la firma y guarda el archivo en `descargas/Cuentas-Claras.apk`. El sitio y la carpeta `descargas` se publican juntos. La descarga aparece en la portada al abrirla en un navegador Android.
+La segunda orden necesita un emulador o dispositivo. La variante de depuración usa el identificador `co.cuentasclaras.app.debug` y se instala en paralelo. El APK de distribución mantiene `co.cuentasclaras.app`. Al actualizar la versión web empaquetada, un lector local recupera por única vez los datos académicos del origen anterior. Las pantallas de la app se dibujan con Compose.
+
+## APK de distribución
+
+Desde la raíz del repositorio:
+
+```powershell
+python android/build.py --sdk RUTA_AL_SDK --keystore RUTA_PRIVADA/cuentas-claras.p12
+```
+
+El script compila la variante release, la firma localmente, comprueba que el certificado coincide con el APK anterior y actualiza `descargas/Cuentas-Claras.apk`. Para firmar una compilación de Actions, añade `--unsigned RUTA/app-release-unsigned.apk`. La contraseña se solicita por terminal o se toma de la variable `CC_KEYSTORE_PASSWORD`. El flujo de GitHub compila ambas variantes y ejecuta las pruebas con un emulador.
+
+Las lecturas con IA envían la imagen al proveedor configurado al seleccionarla. El modo de instrucciones y respuesta JSON funciona con una IA externa. Las copias académicas de Android omiten las credenciales. La clave que el usuario elige recordar se cifra con Android Keystore.
