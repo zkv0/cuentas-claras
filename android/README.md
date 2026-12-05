@@ -4,7 +4,7 @@ Proyecto Android en Kotlin con Jetpack Compose y Material 3. Abre esta carpeta c
 
 ## Compilación
 
-Usa JDK 17, la plataforma 37 del SDK y Android Studio con soporte para AGP 9.2. La app usa Kotlin 2.4.10 y Compose BOM 2026.11.01. Desde esta carpeta:
+Usa JDK 17, la plataforma 37.1 del SDK y Android Studio con soporte para AGP 9.2. La app usa Kotlin 2.4.10 y Compose BOM 2026.11.01. Desde esta carpeta:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleDebug
