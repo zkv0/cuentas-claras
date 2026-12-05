@@ -8,7 +8,7 @@ import java.time.LocalTime
 
 fun obj(vararg fields: Pair<String, Any?>) = JSONObject().apply { fields.forEach { (k,v) -> put(k, v ?: JSONObject.NULL) } }
 fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
-fun JSONObject.str(key: String) = if (isNull(key)) "" else getString(key).trim()
+fun JSONObject.str(key: String) = if (isNull(key)) "" else get(key).toString().trim()
 fun JSONObject.number(key: String): Double? {
     val value = str(key)
     if (value.isEmpty()) return null

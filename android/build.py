@@ -4,7 +4,6 @@ import getpass
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -25,6 +24,15 @@ def certificate(signer, apk):
     if not match:
         raise ValueError("No se pudo verificar el certificado del APK.")
     return match.group(1)
+
+
+def version_code(tools, apk):
+    aapt = tools / ("aapt2.exe" if os.name == "nt" else "aapt2")
+    info = run(aapt, "dump", "badging", apk, capture_output=True, encoding="utf-8").stdout
+    match = re.search(r"^package: name='co\.cuentasclaras\.app' versionCode='(\d+)'", info, re.M)
+    if not match or "application-debuggable" in info:
+        raise ValueError("Se requiere la variante release de co.cuentasclaras.app.")
+    return int(match.group(1))
 
 
 def main():
@@ -53,6 +61,9 @@ def main():
     with zipfile.ZipFile(unsigned) as apk:
         if "classes.dex" not in apk.namelist() or "assets/index.html" in apk.namelist():
             parser.error("El archivo debe ser el APK nativo de distribución.")
+    code = version_code(tools, unsigned)
+    if DEST.exists() and version_code(tools, DEST) > code:
+        parser.error("El APK de destino tiene un código de versión más reciente.")
     signenv = os.environ.copy()
     if not signenv.get("CC_KEYSTORE_PASSWORD"):
         signenv["CC_KEYSTORE_PASSWORD"] = getpass.getpass("Contraseña de firma: ")
