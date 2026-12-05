@@ -15,6 +15,8 @@ body{margin:0;background:var(--bg);color:var(--ink);line-height:1.45}
 main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
 
 .top{display:flex;justify-content:space-between;gap:12px;margin-bottom:20px}
+.android-download{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0 0 16px;padding:8px 16px;border-radius:var(--custom-radius,16px);background:var(--surface2);color:var(--ink);font-weight:500;text-decoration:none}
+.android-download:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{font:inherit;cursor:pointer}
 button.p{border-color:var(--accent);font-weight:500}
 
@@ -43,6 +45,13 @@ input:focus-visible,button:focus-visible{outline:0;outline-offset:2px}
 .row.pending{background:var(--need);border:0;color:var(--need-ink)}
 .row label{display:block;font-size:.75rem;margin-bottom:3px}
 .row input{width:100%}
+.row input:is([data-k="p"],[data-k="g"]){
+  background-color:var(--input-inset,var(--surface));
+  box-shadow:inset 0 0 0 1px var(--outline);
+}
+.row input:is([data-k="p"],[data-k="g"]):focus{
+  box-shadow:inset 0 0 0 2px var(--accent);
+}
 .needwrap{visibility:hidden}
 .row.pending .needwrap{visibility:visible}
 .row.pending input.pred{background:var(--input-inset,#0a0a0a);color:var(--need-ink);border-color:var(--need-line);font-weight:600}

@@ -2,6 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { statisticsHtml } from '../src/ui/statistics-view.js';
+
+test('el resumen académico y las gráficas distinguen créditos cursados y aprobados', () => {
+  const semesters = [
+    {
+      name: '2026-1',
+      subjects: [
+        { id: 'a', credits: '3', min: 3, archived: true, rows: [{ p: 100, g: 4 }] },
+        { id: 'b', credits: '2', min: 3, rows: [{ p: 100, g: 2 }] },
+        { id: 'c', credits: '1,5', min: 3, rows: [{ p: 50, g: 5 }] },
+        { id: 'd', credits: '4', min: 3, cancelled: true, rows: [] },
+      ],
+      absences: [{ ids: ['a', 'a', 'removed'] }],
+    },
+    {
+      name: '2026-2',
+      subjects: [{ id: 'e', credits: '', min: 3, rows: [{ p: 100, g: 3 }] }],
+      absences: [],
+    },
+  ];
+  const html = statisticsHtml(semesters, 5, 10);
+
+  assert.match(html, /Promedio acumulado de la carrera<\/dt><dd>3\.20<\/dd>.*Materias cursadas<\/dt><dd>4<\/dd>.*Créditos aprobados<\/dt><dd>3<\/dd>.*Créditos restantes<\/dt><dd>7<\/dd>.*Semestres<\/dt><dd>2<\/dd>/);
+  assert.doesNotMatch(statisticsHtml(semesters, 5), /Créditos restantes/);
+  assert.match(statisticsHtml(semesters, 5, 2), /Créditos restantes<\/dt><dd>0<\/dd>/);
+  assert.match(html, /Materias aprobadas por semestre[\s\S]*?3 de 6,5 créditos aprobados/);
+  assert.match(html, /Aprobadas: 1 · 3 créditos/);
+  assert.match(html, /Reprobadas: 1 · 2 créditos/);
+  assert.match(html, /Sin nota definitiva: 1 · 1,5 créditos/);
+  assert.match(html, /Canceladas: 1 · 4 créditos/);
+  assert.match(html, /Faltas por semestre[\s\S]*?<span>2026-1<\/span><strong>1<\/strong>/);
+  assert.doesNotMatch(html, /Créditos cursados|Evaluaciones calificadas|Faltas por materia|Detalle por semestre/);
+});
 
 // DOM mínimo: comprueba el arranque y la conexión entre módulos sin dependencias.
 // No sustituye una prueba visual en un navegador real.
@@ -9,22 +42,32 @@ const elements = new Map();
 const listeners = new Map();
 const memory = new Map();
 function element(id) {
-  if (!elements.has(id)) elements.set(id, {
+  if (elements.has(id)) return elements.get(id);
+  const style = new Map();
+  style.setProperty = style.set.bind(style);
+  style.removeProperty = style.delete.bind(style);
+  elements.set(id, {
     hidden: id === 'onboardDlg', innerHTML: '', value: '', textContent: '', dataset: {},
+    style,
     classList: { toggle() {}, add() {}, remove() {} },
     handlers: {},
     addEventListener(event, handler) { this.handlers[event] = handler; },
     querySelectorAll() { return []; },
     querySelector() { return null; },
-    focus() {}, select() {}, click() {},
+    focus() {}, select() {}, click() {}, scrollIntoView() {},
   });
   return elements.get(id);
 }
-globalThis.localStorage = {
-  getItem: key => memory.get(key) ?? null,
-  setItem: (key, value) => memory.set(key, value),
-  removeItem: key => memory.delete(key),
-};
+const session = new Map();
+const storageMock = store => ({
+  get length() { return store.size; },
+  key: index => [...store.keys()][index] ?? null,
+  getItem: key => store.get(key) ?? null,
+  setItem: (key, value) => store.set(key, value),
+  removeItem: key => store.delete(key),
+});
+globalThis.localStorage = storageMock(memory);
+globalThis.sessionStorage = storageMock(session);
 globalThis.document = {
   documentElement: element('html'),
   getElementById: element,
@@ -36,7 +79,11 @@ globalThis.document = {
     listeners.get(event).push(handler);
   },
 };
-globalThis.window = {};
+const windowListeners = new Map();
+globalThis.window = {
+  location: { hash:'' },
+  addEventListener(event, handler) { windowListeners.set(event, handler); },
+};
 function clickAction(action, data = {}) {
   const button = {
     dataset: { act: action, ...data },
@@ -46,16 +93,26 @@ function clickAction(action, data = {}) {
   for (const handler of listeners.get('click') ?? []) handler({ target: button });
 }
 
-test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK de Claude', async () => {
+test('la distribución sin módulos arranca, crea, guarda y exporta sin servicios externos', async t => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /^(?:<<<<<<< |=======$|>>>>>>> )/m);
   assert.match(html, /<script defer src="\.\/assets\/app\.bundle\.js"><\/script>/);
   assert.match(html, /assets\/qrcode\.js/);
   assert.match(html, /assets\/jsQR\.js/);
+  const statisticsLink = html.match(/<a class="icon profile-button"[^>]+>/)?.[0];
+  assert.match(statisticsLink, /href="#estadisticas"/);
+  assert.doesNotMatch(statisticsLink, /\btarget=/);
+  assert.match(html, /<a class="stats-back" href="#academicHome">\s*<svg[\s\S]*?<\/svg>\s*Volver a inicio/);
+  assert.doesNotMatch(html, /href="#estadisticas-semestres"/);
   assert.doesNotMatch(html, /data-act="wipeAll"/);
   assert.doesNotMatch(html, /type="module"/);
   vm.runInThisContext(readFileSync(new URL('../assets/qrcode.js', import.meta.url), 'utf8'));
   vm.runInThisContext(readFileSync(new URL('../assets/lz-string.min.js', import.meta.url), 'utf8'));
   const previousThemeKey = ['nota', 'clara', 'theme'].join('-');
+  t.mock.getter(globalThis, 'navigator', () => ({userAgentData: {platform: 'Windows'}}));
+  const apkLink = element('androidDownload');
+  apkLink.hasAttribute = name => name === 'data-apk-ready';
+  const download = t.mock.method(apkLink, 'click');
   memory.set(previousThemeKey, 'jade');
   vm.runInThisContext(readFileSync(new URL('../assets/app.bundle.js', import.meta.url), 'utf8'));
   assert.equal(element('html').dataset.theme, 'jade');
@@ -63,7 +120,7 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.equal(memory.has(previousThemeKey), false);
   assert.match(element('app').innerHTML, /Aún no tienes materias/);
   assert.doesNotMatch(element('averageSummary').innerHTML, /Promedio acumulado de la carrera/);
-  const manualAction = element('app').innerHTML.match(/data-act="([^"]+)">Agregar horario a mano/);
+  const manualAction = element('app').innerHTML.match(/class="p" data-act="([^"]+)">Añadir materia/);
   assert.ok(manualAction);
   assert.match(html, /id="onboardDlg" hidden/);
   assert.equal(element('onboardDlg').hidden, true);
@@ -77,11 +134,11 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   element('obSkip').handlers.click();
   assert.equal(element('onboardDlg').hidden, true);
   assert.equal(element('dlg').hidden, false);
-  assert.equal(element('dt').textContent, 'Agregar horario a mano');
+  assert.equal(element('dt').textContent, 'Añadir materia');
   element('dx').handlers.click();
   clickAction(manualAction[1]);
   assert.equal(element('dlg').hidden, false);
-  assert.equal(element('dt').textContent, 'Agregar horario a mano');
+  assert.equal(element('dt').textContent, 'Añadir materia');
   const scheduleDay = String(new Date().getDay());
   const setScheduleTime = (time, value) =>
     element('dtab').handlers.change({ target: { dataset: { block: '0', time }, value } });
@@ -93,6 +150,29 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   setScheduleTime('e', '09:00');
   element('dgo').handlers.click();
   const saved = JSON.parse(memory.get('calc-notas-v2'));
+  const beforeStatistics = memory.get('calc-notas-v2');
+  window.location.hash = '#estadisticas';
+  windowListeners.get('hashchange')();
+  assert.equal(element('academicHome').hidden, true);
+  assert.equal(element('statisticsPage').hidden, false);
+  assert.equal(element('dlg').hidden, true);
+  assert.match(element('statisticsContent').innerHTML, /Promedio por semestre/);
+  assert.match(element('statisticsContent').innerHTML, /Materias cursadas<\/dt><dd>1<\/dd>/);
+  assert.match(element('statisticsContent').innerHTML, /Sin nota definitiva: 1/);
+  window.location.hash = '#estadisticas-graficos';
+  windowListeners.get('hashchange')();
+  assert.equal(element('statisticsPage').hidden, false);
+  window.location.hash = '#academicHome';
+  windowListeners.get('hashchange')();
+  assert.equal(element('statisticsPage').hidden, true);
+  assert.equal(element('academicHome').hidden, false);
+  assert.equal(memory.get('calc-notas-v2'), beforeStatistics);
+  clickAction('addSched');
+  element('asName').value = 'Cálculo';
+  element('dgo').handlers.click();
+  assert.match(element('dmsg').textContent, /Ya existe una materia/);
+  assert.deepEqual(JSON.parse(memory.get('calc-notas-v2')).subjects, saved.subjects);
+  element('dx').handlers.click();
   assert.equal(saved.subjects.length, 1);
   assert.equal(saved.subjects[0].name, 'Cálculo');
   assert.deepEqual(saved.subjects[0].days, [Number(scheduleDay)]);
@@ -103,8 +183,26 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.doesNotMatch(html, /data-act="(?:export|import)"/);
   // La escala global valida y actualiza todas las materias guardadas.
   clickAction('gradeSettings');
-  assert.equal(element('dt').textContent, 'Configuración de Cuentas Claras');
+  assert.equal(element('dt').textContent, 'Ajustes generales');
+  assert.match(element('dtab').innerHTML, /id="settingsAppTitle"[\s\S]*?data-act="downloadApk"[\s\S]*?Descargar APK/);
+  clickAction('downloadApk');
+  assert.equal(download.mock.callCount(), 1);
+  assert.equal(element('dlg').hidden, false);
   assert.match(element('dtab').innerHTML, /data-act="themes"/);
+  assert.match(element('dtab').innerHTML, /id="contrastSwitch" type="checkbox" role="switch">/);
+  for (const handler of listeners.get('input')) handler({target:{id:'settingsRadius',value:'0'}});
+  assert.equal(memory.get('cuentas-claras-radius'), '0');
+  const changeContrast = checked => {
+    for (const handler of listeners.get('change') ?? []) handler({target:{id:'contrastSwitch', checked}});
+  };
+  changeContrast(true);
+  assert.equal(document.documentElement.dataset.contrast, 'high');
+  assert.equal(memory.get('cuentas-claras-high-contrast'), 'true');
+  clickAction('gradeSettings');
+  assert.match(element('dtab').innerHTML, /id="contrastSwitch" type="checkbox" role="switch" checked>/);
+  changeContrast(false);
+  assert.equal(document.documentElement.dataset.contrast, 'normal');
+  assert.equal(memory.get('cuentas-claras-high-contrast'), 'false');
   assert.equal(document.documentElement.dataset.theme, 'jade');
   element('globalMax').value='4,5';
   assert.equal(document.documentElement.dataset.typeface, 'atkinson');
@@ -132,7 +230,52 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.match(element('dtab').innerHTML, /id="globalMax"[^>]*value="4,5"/);
   clickAction('themes');
   assert.match(element('dtab').innerHTML, /data-theme="blue" aria-pressed="true"/);
+  globalThis.getComputedStyle = () => ({getPropertyValue: () => ''});
+  clickAction('editCustomTheme');
+  element('customThemeName').value = 'Mi tema';
+  element('customColor-background').value = '#eef4ff';
+  assert.doesNotMatch(element('dtab').innerHTML, /customRadius/);
+  element('customStroke').value = '3';
+  element('customContrast').value = 'high';
+  assert.equal(document.documentElement.style.get('--custom-radius'), '0px');
+  assert.equal(document.documentElement.dataset.theme, 'blue');
+  element('dgo').handlers.click();
+  const custom = JSON.parse(memory.get('cuentas-claras-custom-themes'))[0];
+  assert.equal(custom.name, 'Mi tema');
+  assert.equal(memory.get('cuentas-claras-theme'), custom.id);
+  assert.equal(document.documentElement.dataset.theme, 'custom');
+  assert.equal(document.documentElement.dataset.contrast, 'high');
+  assert.equal(document.documentElement.style.get('--custom-stroke'), '3px');
+  clickAction('editCustomTheme', { themeId: custom.id });
+  assert.match(element('dtab').innerHTML, /value="Mi tema"/);
+  element('dx').handlers.click();
   clickAction('selectTheme', { theme: 'default' });
+  assert.equal(document.documentElement.style.has('--custom-stroke'), false);
+  element('dx').handlers.click();
+  clickAction('typography');
+  const fileInput = element('customFontFile');
+  fileInput.id = 'customFontFile';
+  fileInput.files = [{name:'Mi fuente.woff2'}];
+  globalThis.FileReader = class {
+    readAsDataURL() { this.result = 'data:font/woff2;base64,AQID'; this.onload(); }
+  };
+  globalThis.FontFace = class {
+    constructor(family, bytes) { this.family = family; assert.deepEqual([...bytes],[1,2,3]); }
+    async load() { return this; }
+  };
+  document.fonts = new Set();
+  for (const handler of listeners.get('change')) handler({target:fileInput});
+  await new Promise(resolve => setImmediate(resolve));
+  const customFont = JSON.parse(memory.get('cuentas-claras-custom-fonts'))[0];
+  assert.equal(customFont.name, 'Mi fuente');
+  assert.equal(document.documentElement.dataset.typeface, customFont.id);
+  assert.equal(document.documentElement.style.get('--ui-typeface'), customFont.id);
+  assert.equal(document.fonts.size, 1);
+  clickAction('selectTypeface', { typefaceOption: 'fraunces' });
+  assert.equal(document.documentElement.style.has('--ui-typeface'), false);
+  delete globalThis.getComputedStyle;
+  delete globalThis.FileReader;
+  delete globalThis.FontFace;
   element('dx').handlers.click();
   assert.match(element('dtab').innerHTML, /data-act="export"/);
   assert.match(element('dtab').innerHTML, /data-act="exportSettingsSchedule"/);
@@ -196,28 +339,33 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.equal(JSON.parse(element('dta').value).subjects.length, 1);
   element('dx').handlers.click();
   clickAction('editHorario');
-  assert.equal(element('dgo').hidden, true);
+  assert.equal(element('dgo').textContent, 'Guardar horario');
   assert.match(element('dtab').innerHTML, /data-hl-new/);
-  assert.match(element('dtab').innerHTML, /Agregar materia/);
-  element('dtab').handlers.click({
-    target: { closest: selector => selector === '[data-hl-edit]' ? { dataset: { hlEdit: saved.subjects[0].id } } : null },
-  });
+  assert.match(element('dtab').innerHTML, /Añadir materia/);
+  assert.doesNotMatch(element('dtab').innerHTML, /Sin horario|Agregar horario|data-hl-edit/);
   assert.match(element('dtab').innerHTML, /data-time="s" value="07:00"/);
-  setScheduleTime('s', '08:00');
+  const row = {dataset:{hlSubject:saved.subjects[0].id}};
+  element('dtab').handlers.change({target:{
+    dataset:{block:'0',time:'s'}, value:'08:00',
+    closest: selector => selector === '[data-hl-subject]' ? row : null,
+  }});
   element('dgo').handlers.click();
   assert.equal(JSON.parse(memory.get('calc-notas-v2')).subjects[0].blocks[0].s, '08:00');
+  clickAction('editHorario');
   element('dtab').handlers.click({
     target: { closest: selector => selector === '[data-hl-new]' ? {} : null },
   });
-  assert.equal(element('dt').textContent, 'Agregar horario a mano');
-  assert.match(element('dtab').innerHTML, /data-add-another/);
-  // Cambiar de diálogo debe recuperar el botón que la lista de horarios oculta.
+  assert.equal(element('dt').textContent, 'Añadir materia');
+  assert.doesNotMatch(element('dtab').innerHTML, /data-add-another/);
+  assert.equal(element('dgo').textContent, 'Añadir materia');
+  assert.equal(element('dx').textContent, 'Cerrar');
+  // Cambiar de diálogo debe mostrar los controles de importación.
   clickAction('import');
   assert.equal(element('dgo').hidden, false);
   assert.equal(element('dqrimport').hidden, false);
   assert.equal(element('dqrexport').hidden, true);
   clickAction('gradeSettings');
-  assert.equal(element('dt').textContent, 'Configuración de Cuentas Claras');
+  assert.equal(element('dt').textContent, 'Ajustes generales');
   assert.match(element('dtab').innerHTML, /Inteligencia artificial/);
   assert.match(element('dtab').innerHTML, /data-act="updateGradesAI"/);
   assert.match(element('dtab').innerHTML, /data-act="uploadScheduleAI"/);
@@ -317,9 +465,24 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.match(element('averageSummary').innerHTML, /Promedio acumulado de la carrera/);
   assert.equal(JSON.parse(memory.get('calc-notas-v2')).sem.start,'2027-01-20');
   assert.equal(JSON.parse(memory.get('calc-notas-v2')).sem.end,'2027-06-15');
+  const beforeReorder = JSON.parse(memory.get('calc-notas-v2'));
+  assert.equal(element('semesterOrderButton').hidden, false);
+  clickAction('reorderSemesters');
+  assert.match(element('dtab').innerHTML, /<ol class="semester-order-list">/);
+  clickAction('moveSemester', { index: '1', direction: '-1' });
+  element('dx').handlers.click();
+  assert.deepEqual(JSON.parse(memory.get('calc-notas-v2')).semesters, beforeReorder.semesters);
+  clickAction('reorderSemesters');
+  clickAction('moveSemester', { index: '1', direction: '-1' });
+  element('dgo').handlers.click();
+  const afterReorder = JSON.parse(memory.get('calc-notas-v2'));
+  assert.deepEqual(afterReorder.semesters, [...beforeReorder.semesters].reverse());
+  assert.equal(afterReorder.activeSemesterId, beforeReorder.activeSemesterId);
+  assert.match(element('semesterSelect').innerHTML, /selected>2027-1<\/option><option/);
   clickAction('gradeSettings');
   assert.doesNotMatch(element('dtab').innerHTML, /id="exportScheduleSemester"/);
   element('globalAbsencePct').value='20';
+  element('degreeCredits').value='160';
   clickAction('exportSettingsSchedule');
   assert.equal(element('dt').textContent, 'Descargar horario');
   assert.match(element('dtab').innerHTML, /id="exportScheduleSemester"/);
@@ -329,11 +492,18 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
   assert.match(element('dmsg').textContent, /semestre no tiene un horario/);
   element('globalAbsencePct').value='';
   element('dx').handlers.click();
-  assert.equal(element('dt').textContent, 'Configuración de Cuentas Claras');
+  assert.equal(element('dt').textContent, 'Ajustes generales');
   assert.match(element('dtab').innerHTML, /id="globalAbsencePct"[^>]*value="20"/);
+  assert.match(element('dtab').innerHTML, /id="degreeCredits"[^>]*value="160"/);
   element('globalAbsencePct').value='20';
   element('dgo').handlers.click();
   assert.ok(JSON.parse(memory.get('calc-notas-v2')).semesters.every(x=>x.sem.pct===20));
+  assert.equal(JSON.parse(memory.get('calc-notas-v2')).degreeCredits, 160);
+  window.location.hash = '#estadisticas';
+  windowListeners.get('hashchange')();
+  assert.match(element('statisticsContent').innerHTML, /Créditos restantes<\/dt><dd>160<\/dd>/);
+  window.location.hash = '';
+  windowListeners.get('hashchange')();
   clickAction('renameSemester');
   element('semesterName').value='2027-2';
   element('dgo').handlers.click();
@@ -467,17 +637,57 @@ test('la distribución sin módulos arranca, crea, guarda y exporta sin el SDK d
     delete document.createElement;
   }
   // El borrado total limpia también la IA y la marca de bienvenida.
+  memory.set('otra-app-preferencia','conservar');
+  memory.set('cuentas-claras-preferencia-futura','borrar');
+  memory.set(['nota','clara','theme'].join('-'),'rose');
+  session.set('calc-notas-ai','borrar');
+  session.set('calc-notas-deepseek','borrar');
   clickAction('wipeAll');
   assert.equal(element('dlg').hidden, false);
   assert.equal(element('dt').textContent, 'Eliminar todos los datos');
+  const wipeBackup = JSON.parse(memory.get('calc-notas-v2'));
+  assert.match(element('dtab').innerHTML, new RegExp(wipeBackup.semesters.length + ' semestre'));
+  assert.match(element('dtab').innerHTML, /1 materia, incluidas las archivadas/);
+  assert.match(element('dtab').innerHTML, /1 horario de materia y 1 registro de faltas/);
+  assert.equal(element('dx').textContent, 'Cancelar');
   assert.equal(element('dgo').textContent, 'Eliminar todo');
-  element('dgo').handlers.click();
+  await element('dgo').handlers.click();
   assert.equal(element('dlg').hidden, true);
-  assert.equal(memory.has('calc-notas-ai'), false);
-  assert.equal(memory.has('calc-notas-onboarded'), false);
-  assert.equal(JSON.parse(memory.get('calc-notas-v2')).subjects.length, 0);
-  assert.equal(JSON.parse(memory.get('calc-notas-v2')).semesters.length,1);
+  assert.deepEqual([...memory], [['otra-app-preferencia','conservar']]);
+  assert.equal(session.size, 0);
+  assert.equal(document.documentElement.dataset.theme, 'default');
+  assert.equal(document.documentElement.dataset.typeface, 'atkinson');
+  assert.equal(document.fonts.size, 0);
+  assert.equal(document.documentElement.dataset.contrast, 'normal');
   assert.match(element('app').innerHTML, /Aún no tienes materias/);
+});
+
+test('añade una materia usando solo su nombre', () => {
+  clickAction('addSched');
+  element('asName').value = 'Álgebra';
+  element('dgo').handlers.click();
+  const [subject] = JSON.parse(memory.get('calc-notas-v2')).subjects;
+  assert.equal(subject.name, 'Álgebra');
+  assert.deepEqual(subject.days, []);
+  assert.deepEqual(subject.blocks, []);
+  assert.equal(element('dlg').hidden, true);
+  assert.doesNotMatch(element('app').innerHTML, /class="fbox"/);
+  clickAction('editHorario');
+  assert.match(element('dtab').innerHTML, /data-eday="1" aria-pressed="false"/);
+  assert.doesNotMatch(element('dtab').innerHTML, /data-time=/);
+  const fields = element('test-hl-fields');
+  const row = {dataset:{hlSubject:subject.id},querySelector:()=>fields};
+  const name = {dataset:{hlName:''},value:'Álgebra lineal',closest:()=>row};
+  element('dtab').handlers.input({target:name});
+  const day = {dataset:{eday:'1'},closest:selector=>selector === '[data-hl-subject]' ? row : null};
+  element('dtab').handlers.click({target:{closest:selector=>
+    selector === '[data-eday]' ? day : day.closest(selector)}});
+  assert.match(fields.innerHTML, /data-eday="1" aria-pressed="true"/);
+  assert.match(fields.innerHTML, /data-time="s"/);
+  element('dgo').handlers.click();
+  assert.deepEqual(JSON.parse(memory.get('calc-notas-v2')).subjects[0].days,[1]);
+  assert.equal(JSON.parse(memory.get('calc-notas-v2')).subjects[0].name, 'Álgebra lineal');
+  assert.match(element('app').innerHTML, /class="fbox"/);
 });
 
 test('la papelera pide confirmar el semestre y cancelar conserva sus datos', () => {

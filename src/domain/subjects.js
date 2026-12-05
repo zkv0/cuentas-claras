@@ -1,7 +1,7 @@
 import { uid, tm } from '../core/utils.js';
 
-export function subjectSnapshot({subjects, absences, sem, gradeScale, absencePct, semesters, activeSemesterId}){
-  return {subjects, absences, sem, gradeScale, absencePct, semesters, activeSemesterId};
+export function subjectSnapshot({subjects, absences, sem, gradeScale, absencePct, semesters, activeSemesterId, degreeCredits}){
+  return {subjects, absences, sem, gradeScale, absencePct, semesters, activeSemesterId, degreeCredits};
 }
 
 export function createScheduledSubject({name, days, blocks}){
@@ -23,6 +23,7 @@ export function cleanSubject(x){
  */
 export function applySubjectSnapshot(state, data){
   if(!state||!data||!Array.isArray(data.subjects))return null;
+  state.degreeCredits = Number.isSafeInteger(data.degreeCredits) && data.degreeCredits > 0 ? data.degreeCredits : null;
   if(Array.isArray(data.semesters)&&data.semesters.length){
     var periods=data.semesters.filter(x=>x&&typeof x==='object'&&Array.isArray(x.subjects)).map(function(x){
       var temp={};applySubjectSnapshot(temp,{subjects:x.subjects,absences:x.absences,sem:x.sem});
